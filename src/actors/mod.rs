@@ -1,1 +1,2 @@
-// Actor modules will be added here
+pub mod discard;
+pub use discard::DiscardActor;
