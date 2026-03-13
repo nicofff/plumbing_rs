@@ -4,7 +4,7 @@ use serde::de::DeserializeOwned;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::port::{InputPort, OutputPort};
-use super::bedrock::{BedrockClient, HistoryEntry};
+use super::bedrock::{BedrockClient, HistoryEntry, enforce_additional_properties};
 use super::config::{AgentConfig, AgentControl};
 use aws_sdk_bedrockruntime::types::ConversationRole;
 
@@ -25,8 +25,11 @@ where
     pub fn new(
         config: AgentConfig,
     ) -> (Self, InputPort<In>, InputPort<AgentControl>, OutputPort<Out>) {
-        let schema_json = serde_json::to_string(&schemars::schema_for!(Out))
+        let mut schema_value = serde_json::to_value(schemars::schema_for!(Out))
             .expect("Out type must produce a valid JSON schema");
+        enforce_additional_properties(&mut schema_value);
+        let schema_json = serde_json::to_string(&schema_value)
+            .expect("schema value must serialize to JSON");
 
         let (in_tx, in_rx) = oneshot::channel();
         let (ctrl_tx, ctrl_rx) = oneshot::channel();
@@ -94,7 +97,7 @@ where
                                 }
                             }
                             Err(e) => {
-                                eprintln!("Bedrock error: {e}");
+                                eprintln!("Bedrock error: {e:#?}");
                             }
                         }
                     }

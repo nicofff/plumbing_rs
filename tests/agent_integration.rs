@@ -14,7 +14,7 @@ struct EchoResponse {
 #[ignore = "requires AWS credentials and Bedrock access"]
 async fn agent_produces_structured_output() {
     let config = AgentConfig {
-        model_id: "anthropic.claude-3-5-sonnet-20241022-v2:0".to_string(),
+        model_id: "global.anthropic.claude-sonnet-4-6".to_string(),
         system_prompt: "Respond only in JSON with a 'message' field echoing the user's input."
             .to_string(),
         temperature: 0.0,

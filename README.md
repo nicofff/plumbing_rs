@@ -1,6 +1,6 @@
 # plumbing_rs
 
-A typed concurrent dataflow runtime for coordinating LLM agents in Rust.
+A typed concurrent dataflow runtime for coordinating LLM agents in Rust inspired by https://johncarlosbaez.wordpress.com/2026/03/11/a-typed-language-for-agent-coordination/
 
 You define a computation graph by connecting typed actors with port handles. Unwired ports are **compile errors** — the graph is checked before it runs.
 

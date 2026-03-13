@@ -1,4 +1,5 @@
 use aws_config::BehaviorVersion;
+use serde_json::Value;
 use aws_sdk_bedrockruntime::{
     Client,
     types::{
@@ -16,6 +17,27 @@ pub struct HistoryEntry {
 
 pub struct BedrockClient {
     inner: Client,
+}
+
+/// Bedrock requires `additionalProperties: false` on every object in the schema.
+/// schemars doesn't emit this by default, so we add it recursively.
+pub fn enforce_additional_properties(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            if map.contains_key("properties") {
+                map.insert("additionalProperties".to_string(), Value::Bool(false));
+            }
+            for v in map.values_mut() {
+                enforce_additional_properties(v);
+            }
+        }
+        Value::Array(arr) => {
+            for v in arr.iter_mut() {
+                enforce_additional_properties(v);
+            }
+        }
+        _ => {}
+    }
 }
 
 impl BedrockClient {
