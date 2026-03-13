@@ -1,3 +1,6 @@
+pub mod barrier;
+pub use barrier::BarrierActor;
+
 pub mod copy;
 pub use copy::CopyActor;
 
