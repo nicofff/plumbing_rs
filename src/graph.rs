@@ -7,7 +7,9 @@ pub struct Graph {
 
 impl Graph {
     pub fn new() -> Self {
-        Graph { handles: Vec::new() }
+        Graph {
+            handles: Vec::new(),
+        }
     }
 
     /// Spawn an actor's run future as a tokio task.
@@ -24,13 +26,22 @@ impl Graph {
     }
 }
 
+impl Default for Graph {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[tokio::test]
     async fn graph_runs_all_tasks_to_completion() {
-        use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
 
         let counter = Arc::new(AtomicUsize::new(0));
         let mut graph = Graph::new();
