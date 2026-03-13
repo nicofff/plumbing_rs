@@ -1,6 +1,6 @@
 use plumbing_rs::{
     Graph,
-    actors::{CopyActor, FilterActor, MapActor},
+    actors::{CopyActor, FilterActor},
     agent::{AgentActor, AgentConfig},
     connect, sink, source,
 };
@@ -24,6 +24,15 @@ struct Classification {
     status: Status,
     reason: String,
     original_message: String,
+}
+
+impl From<Classification> for String {
+    fn from(c: Classification) -> Self {
+        format!(
+            "Message: \"{}\"\nFlagged reason: {}",
+            c.original_message, c.reason
+        )
+    }
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -88,17 +97,9 @@ async fn main() {
     let (filter_actor, filter_in, filter_out) =
         FilterActor::new(|c: &Classification| c.status == Status::Violation);
 
-    // Formats violation context as a natural-language prompt for Agent B
-    let (map_actor, map_in, map_out) = MapActor::new(|c: Classification| {
-        format!(
-            "Message: \"{}\"\nFlagged reason: {}",
-            c.original_message, c.reason
-        )
-    });
-
     // Agent B: decides moderation action for each violation
     let (moderator, moderator_in, moderator_ctrl, moderator_out) =
-        AgentActor::<String, ModerationAction>::new(AgentConfig {
+        AgentActor::<Classification, ModerationAction>::new(AgentConfig {
             model_id,
             system_prompt: "You are a moderation action specialist. \
                 Given a policy-violating message and the reason it was flagged, \
@@ -113,8 +114,7 @@ async fn main() {
 
     connect(classifier_out, copy_in);
     connect(copy_out2, filter_in);
-    connect(filter_out, map_in);
-    connect(map_out, moderator_in);
+    connect(filter_out, moderator_in);
 
     // External boundaries: inject messages, discard unused control ports, collect outputs
     let tx = source(classifier_in);
@@ -129,7 +129,6 @@ async fn main() {
     graph.add(classifier.run());
     graph.add(copy_actor.run());
     graph.add(filter_actor.run());
-    graph.add(map_actor.run());
     graph.add(moderator.run());
 
     // Feed all messages, then signal end of input
