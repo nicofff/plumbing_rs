@@ -9,3 +9,6 @@ pub use filter::FilterActor;
 
 pub mod map;
 pub use map::MapActor;
+
+pub mod merge;
+pub use merge::MergeActor;
