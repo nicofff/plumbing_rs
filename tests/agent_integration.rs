@@ -1,7 +1,6 @@
 use plumbing_rs::{
-    Graph, connect, source, sink,
-    agent::{AgentActor, AgentConfig, AgentControl},
-    actors::DiscardActor,
+    Graph, source, sink,
+    agent::{AgentActor, AgentConfig},
 };
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -22,16 +21,13 @@ async fn agent_produces_structured_output() {
     };
 
     let (agent, agent_in, agent_ctrl, agent_out) = AgentActor::<String, EchoResponse>::new(config);
-    let (discard, discard_in) = DiscardActor::<AgentControl>::new();
 
-    connect(agent_ctrl, discard_in);
-
+    let _ctrl_tx = source(agent_ctrl); // control port open, no updates sent
     let tx = source(agent_in);
     let mut rx = sink(agent_out);
 
     let mut graph = Graph::new();
     graph.add(agent.run());
-    graph.add(discard.run());
 
     tx.send("hello world".to_string()).await.unwrap();
     drop(tx);
