@@ -48,9 +48,9 @@ where
         let client = BedrockClient::new().await;
         let mut history: Vec<HistoryEntry> = Vec::new();
 
-        let mut main_rx = self.input_rx.await.unwrap();
-        let mut control_rx = self.control_rx.await.unwrap();
-        let tx = self.output_tx.await.unwrap();
+        let mut main_rx = self.input_rx.await.expect("AgentActor input port was not connected before run()");
+        let mut control_rx = self.control_rx.await.expect("AgentActor control port was not connected before run()");
+        let tx = self.output_tx.await.expect("AgentActor output port was not connected before run()");
 
         loop {
             tokio::select! {
@@ -77,12 +77,13 @@ where
                             &self.schema_json,
                         ).await {
                             Ok(response_text) => {
-                                history.push(HistoryEntry {
-                                    role: ConversationRole::Assistant,
-                                    content: response_text.clone(),
-                                });
                                 match serde_json::from_str::<Out>(&response_text) {
                                     Ok(parsed) => {
+                                        // Only commit to history if we can actually parse the response
+                                        history.push(HistoryEntry {
+                                            role: ConversationRole::Assistant,
+                                            content: response_text,
+                                        });
                                         if tx.send(parsed).await.is_err() {
                                             break;
                                         }
