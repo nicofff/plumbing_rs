@@ -1,1 +1,3 @@
-// Agent modules will be added here
+pub mod config;
+
+pub use config::{AgentConfig, AgentControl};
