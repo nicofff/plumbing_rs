@@ -12,7 +12,7 @@ pub struct AgentActor<In, Out> {
     config: AgentConfig,
     schema_json: String,
     input_rx: oneshot::Receiver<mpsc::Receiver<In>>,
-    control_rx: oneshot::Receiver<mpsc::Receiver<AgentControl>>,
+    control_tx: oneshot::Receiver<mpsc::Sender<AgentControl>>,
     output_tx: oneshot::Receiver<mpsc::Sender<Out>>,
     _phantom: PhantomData<(In, Out)>,
 }
@@ -24,7 +24,7 @@ where
 {
     pub fn new(
         config: AgentConfig,
-    ) -> (Self, InputPort<In>, InputPort<AgentControl>, OutputPort<Out>) {
+    ) -> (Self, InputPort<In>, OutputPort<AgentControl>, OutputPort<Out>) {
         let schema_json = serde_json::to_string(&schemars::schema_for!(Out))
             .expect("Out type must produce a valid JSON schema");
 
@@ -36,70 +36,56 @@ where
             config,
             schema_json,
             input_rx: in_rx,
-            control_rx: ctrl_rx,
+            control_tx: ctrl_rx,
             output_tx: out_rx,
             _phantom: PhantomData,
         };
 
-        (actor, InputPort(in_tx), InputPort(ctrl_tx), OutputPort(out_tx))
+        (actor, InputPort(in_tx), OutputPort(ctrl_tx), OutputPort(out_tx))
     }
 
-    pub async fn run(mut self) {
+    pub async fn run(self) {
         let client = BedrockClient::new().await;
         let mut history: Vec<HistoryEntry> = Vec::new();
 
         let mut main_rx = self.input_rx.await.expect("AgentActor input port was not connected before run()");
-        let mut control_rx = self.control_rx.await.expect("AgentActor control port was not connected before run()");
+        let _control_tx = self.control_tx.await.expect("AgentActor control port was not connected before run()");
         let tx = self.output_tx.await.expect("AgentActor output port was not connected before run()");
 
-        loop {
-            tokio::select! {
-                biased; // control messages take priority over main input
+        while let Some(m) = main_rx.recv().await {
+            let user_text: String = m.into();
+            history.push(HistoryEntry {
+                role: ConversationRole::User,
+                content: user_text,
+            });
 
-                ctrl = control_rx.recv() => match ctrl {
-                    Some(c) => self.config.apply(c),
-                    None => break,
-                },
-
-                msg = main_rx.recv() => match msg {
-                    Some(m) => {
-                        let user_text: String = m.into();
-                        history.push(HistoryEntry {
-                            role: ConversationRole::User,
-                            content: user_text,
-                        });
-
-                        match client.converse(
-                            &self.config.model_id,
-                            &self.config.system_prompt,
-                            self.config.temperature,
-                            &history,
-                            &self.schema_json,
-                        ).await {
-                            Ok(response_text) => {
-                                match serde_json::from_str::<Out>(&response_text) {
-                                    Ok(parsed) => {
-                                        // Only commit to history if we can actually parse the response
-                                        history.push(HistoryEntry {
-                                            role: ConversationRole::Assistant,
-                                            content: response_text,
-                                        });
-                                        if tx.send(parsed).await.is_err() {
-                                            break;
-                                        }
-                                    }
-                                    Err(e) => {
-                                        eprintln!("Failed to deserialize agent response: {e}");
-                                    }
-                                }
-                            }
-                            Err(e) => {
-                                eprintln!("Bedrock error: {e}");
+            match client.converse(
+                &self.config.model_id,
+                &self.config.system_prompt,
+                self.config.temperature,
+                &history,
+                &self.schema_json,
+            ).await {
+                Ok(response_text) => {
+                    match serde_json::from_str::<Out>(&response_text) {
+                        Ok(parsed) => {
+                            // Only commit to history if we can actually parse the response
+                            history.push(HistoryEntry {
+                                role: ConversationRole::Assistant,
+                                content: response_text,
+                            });
+                            if tx.send(parsed).await.is_err() {
+                                break;
                             }
                         }
+                        Err(e) => {
+                            eprintln!("Failed to deserialize agent response: {e}");
+                        }
                     }
-                    None => break,
-                },
+                }
+                Err(e) => {
+                    eprintln!("Bedrock error: {e}");
+                }
             }
         }
     }
