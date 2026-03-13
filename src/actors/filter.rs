@@ -13,7 +13,11 @@ impl<T: Send + 'static> FilterActor<T> {
         let (in_tx, in_rx) = oneshot::channel();
         let (out_tx, out_rx) = oneshot::channel();
         (
-            FilterActor { input_rx: in_rx, output_tx: out_rx, f: Box::new(f) },
+            FilterActor {
+                input_rx: in_rx,
+                output_tx: out_rx,
+                f: Box::new(f),
+            },
             InputPort(in_tx),
             OutputPort(out_tx),
         )

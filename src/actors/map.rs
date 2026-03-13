@@ -13,7 +13,11 @@ impl<A: Send + 'static, B: Send + 'static> MapActor<A, B> {
         let (in_tx, in_rx) = oneshot::channel();
         let (out_tx, out_rx) = oneshot::channel();
         (
-            MapActor { input_rx: in_rx, output_tx: out_rx, f: Box::new(f) },
+            MapActor {
+                input_rx: in_rx,
+                output_tx: out_rx,
+                f: Box::new(f),
+            },
             InputPort(in_tx),
             OutputPort(out_tx),
         )

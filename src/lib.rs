@@ -6,4 +6,4 @@ pub mod graph;
 pub mod port;
 
 pub use graph::Graph;
-pub use port::{connect, sink, source, InputPort, OutputPort};
+pub use port::{InputPort, OutputPort, connect, sink, source};
