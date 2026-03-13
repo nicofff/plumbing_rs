@@ -106,7 +106,6 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::agent::config::AgentConfig;
     use schemars::JsonSchema;
     use serde::Deserialize;
@@ -117,7 +116,7 @@ mod tests {
     fn agent_actor_type_checks() {
         #[derive(Deserialize, JsonSchema)]
         struct MyOutput {
-            answer: String,
+            _answer: String,
         }
 
         let config = AgentConfig {
